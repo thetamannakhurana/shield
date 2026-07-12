@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SHIELD — Security Dashboard</title>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <span class="logo-icon">🛡️</span>
+    <div>
+      <div class="logo-title">SHIELD</div>
+      <div class="logo-sub">DEAL · DRDO</div>
+    </div>
+  </div>
+  <nav>
+    <a class="nav-link active" data-tab="overview"  onclick="showTab('overview')">📊 Overview</a>
+    <a class="nav-link"        data-tab="analyze"   onclick="showTab('analyze')">🔍 Analyze Request</a>
+    <a class="nav-link"        data-tab="alerts"    onclick="showTab('alerts')">🚨 Alerts</a>
+    <a class="nav-link"        data-tab="demo"      onclick="showTab('demo')">⚡ Demo Attacks</a>
+    <a class="nav-link"        data-tab="traffic"   onclick="showTab('traffic')">🌐 Live Traffic</a>
+    <a class="nav-link"        data-tab="blocked"   onclick="showTab('blocked')">🚫 Blocked IPs</a>
+    <a class="nav-link"        data-tab="audit"     onclick="showTab('audit')">📋 Audit Log</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-report" onclick="downloadReport()">📄 Generate Report</button>
+    <div class="live-badge">● LIVE</div>
+  </div>
+</aside>
+
+<main class="main">
+
+  <!-- OVERVIEW -->
+  <div id="tab-overview" class="tab active">
+    <div class="page-header">
+      <h1>Security Overview</h1>
+      <span class="last-updated" id="last-updated">Refreshing...</span>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">Total Alerts</div><div class="stat-value" id="stat-total">—</div></div>
+      <div class="stat-card critical"><div class="stat-label">Critical</div><div class="stat-value" id="stat-critical">—</div></div>
+      <div class="stat-card high"><div class="stat-label">High</div><div class="stat-value" id="stat-high">—</div></div>
+      <div class="stat-card pending"><div class="stat-label">Pending Review</div><div class="stat-value" id="stat-pending">—</div></div>
+      <div class="stat-card blocked-s"><div class="stat-label">Blocked IPs</div><div class="stat-value" id="stat-blocked">—</div></div>
+      <div class="stat-card conf"><div class="stat-label">Avg ML Confidence</div><div class="stat-value" id="stat-conf">—</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="card"><div class="card-title">Attack Type Breakdown</div><canvas id="donut-chart" height="220"></canvas></div>
+      <div class="card"><div class="card-title">Alerts — Last 7 Days</div><canvas id="line-chart" height="220"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ANALYZE -->
+  <div id="tab-analyze" class="tab">
+    <div class="page-header"><h1>Analyze HTTP Request</h1></div>
+    <div class="card analyze-card">
+      <div class="form-row"><label>Method</label><select id="req-method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select></div>
+      <div class="form-row"><label>URL / Path</label><input id="req-url" type="text" placeholder="/api/user?id=1"/></div>
+      <div class="form-row"><label>Request Body</label><textarea id="req-body" rows="3" placeholder="username=admin&password=..."></textarea></div>
+      <div class="form-row"><label>Headers (optional)</label><textarea id="req-headers" rows="2" placeholder="Content-Type: application/json"></textarea></div>
+      <div class="form-row"><label>Source IP</label><input id="req-ip" type="text" placeholder="192.168.1.1"/></div>
+      <button class="btn-analyze" onclick="analyzeRequest()">🔍 Analyze</button>
+    </div>
+    <div id="analyze-result" class="card result-card" style="display:none"></div>
+  </div>
+
+  <!-- ALERTS -->
+  <div id="tab-alerts" class="tab">
+    <div class="page-header">
+      <h1>Alert Feed</h1>
+      <button class="btn-sm" onclick="loadAlerts()">↻ Refresh</button>
+    </div>
+    <div class="filter-bar">
+      <select id="filter-attack" onchange="loadAlerts()">
+        <option value="all">All Attack Types</option>
+        <option value="sqli">SQL Injection</option>
+        <option value="xss">XSS</option>
+        <option value="path_traversal">Path Traversal</option>
+        <option value="cmd_injection">Command Injection</option>
+        <option value="ssrf">SSRF</option>
+        <option value="log4shell">Log4Shell</option>
+        <option value="jwt_tampering">JWT Tampering</option>
+        <option value="sensitive_files">Sensitive Files</option>
+        <option value="xxe">XXE</option>
+        <option value="open_redirect">Open Redirect</option>
+        <option value="nosql_injection">NoSQL Injection</option>
+      </select>
+      <select id="filter-severity" onchange="loadAlerts()">
+        <option value="all">All Severities</option>
+        <option value="CRITICAL">Critical</option>
+        <option value="HIGH">High</option>
+        <option value="MEDIUM">Medium</option>
+      </select>
+      <select id="filter-status" onchange="loadAlerts()">
+        <option value="all">All Statuses</option>
+        <option value="Pending">Pending</option>
+        <option value="Resolved">Resolved</option>
+        <option value="Blocked">Blocked</option>
+        <option value="Ignored">Ignored</option>
+      </select>
+      <input type="date" id="filter-date" onchange="loadAlerts()" style="background:var(--navy3);border:1px solid var(--border);color:var(--white);padding:7px 10px;border-radius:8px;font-size:12px"/>
+    </div>
+    <div id="alerts-container"></div>
+  </div>
+
+  <!-- DEMO -->
+  <div id="tab-demo" class="tab">
+    <div class="page-header"><h1>Demo Attack Simulator</h1></div>
+    <p class="demo-desc">Fire pre-scripted attack payloads. Results saved as real alerts.</p>
+    <div class="demo-grid">
+      <div class="demo-card" onclick="fireDemo('sqli')"><div class="demo-icon">💉</div><div class="demo-name">SQL Injection</div><div class="demo-detail">UNION SELECT payload</div></div>
+      <div class="demo-card" onclick="fireDemo('xss')"><div class="demo-icon">🖥️</div><div class="demo-name">XSS Attack</div><div class="demo-detail">Script injection</div></div>
+      <div class="demo-card" onclick="fireDemo('path_traversal')"><div class="demo-icon">📂</div><div class="demo-name">Path Traversal</div><div class="demo-detail">/etc/passwd access</div></div>
+      <div class="demo-card" onclick="fireDemo('cmd_injection')"><div class="demo-icon">⌨️</div><div class="demo-name">Command Injection</div><div class="demo-detail">Shell command execution</div></div>
+      <div class="demo-card" onclick="fireDemo('ssrf')"><div class="demo-icon">🌐</div><div class="demo-name">SSRF</div><div class="demo-detail">AWS metadata access</div></div>
+      <div class="demo-card" onclick="fireDemo('log4shell')"><div class="demo-icon">🔥</div><div class="demo-name">Log4Shell</div><div class="demo-detail">CVE-2021-44228</div></div>
+      <div class="demo-card" onclick="fireDemo('jwt_tampering')"><div class="demo-icon">🔑</div><div class="demo-name">JWT Tampering</div><div class="demo-detail">alg:none attack</div></div>
+      <div class="demo-card" onclick="fireDemo('sensitive_files')"><div class="demo-icon">🗂️</div><div class="demo-name">Sensitive Files</div><div class="demo-detail">/.env access</div></div>
+      <div class="demo-card" onclick="fireDemo('xxe')"><div class="demo-icon">📄</div><div class="demo-name">XXE Injection</div><div class="demo-detail">XML entity attack</div></div>
+      <div class="demo-card" onclick="fireDemo('open_redirect')"><div class="demo-icon">↪️</div><div class="demo-name">Open Redirect</div><div class="demo-detail">Phishing redirect</div></div>
+      <div class="demo-card" onclick="fireDemo('nosql_injection')"><div class="demo-icon">🗄️</div><div class="demo-name">NoSQL Injection</div><div class="demo-detail">MongoDB $gt operator</div></div>
+    </div>
+    <div id="demo-result"></div>
+  </div>
+
+  <!-- LIVE TRAFFIC -->
+  <div id="tab-traffic" class="tab">
+    <div class="page-header">
+      <h1>Live Traffic Monitor</h1>
+      <button class="btn-sm" onclick="loadTraffic()">↻ Refresh</button>
+    </div>
+    <div class="card" style="margin-bottom:12px;padding:14px 18px">
+      <div class="card-title" style="margin-bottom:8px">Live Proxy Monitor</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.8">
+        <b style="color:var(--white)">Step 1</b> — Run proxy in a separate terminal:
+        <code style="display:block;background:var(--navy3);padding:8px 12px;border-radius:6px;color:var(--cyan);font-size:11px;margin:6px 0">python backend/proxy.py</code>
+        <b style="color:var(--white)">Step 2</b> — Set Firefox proxy: Settings → Network Settings → Manual Proxy → <b style="color:var(--cyan)">localhost : 8080</b> ✅ Also use for HTTPS
+      </div>
+    </div>
+    <div class="filter-bar">
+      <select id="traffic-filter-type" onchange="loadTraffic()">
+        <option value="all">All Traffic</option>
+        <option value="clean">Clean Only</option>
+        <option value="sqli">SQL Injection</option>
+        <option value="xss">XSS</option>
+        <option value="path_traversal">Path Traversal</option>
+        <option value="cmd_injection">Command Injection</option>
+        <option value="log4shell">Log4Shell</option>
+        <option value="sensitive_files">Sensitive Files</option>
+      </select>
+      <input type="date" id="traffic-date-from" onchange="loadTraffic()" style="background:var(--navy3);border:1px solid var(--border);color:var(--white);padding:7px 10px;border-radius:8px;font-size:12px"/>
+      <input type="date" id="traffic-date-to"   onchange="loadTraffic()" style="background:var(--navy3);border:1px solid var(--border);color:var(--white);padding:7px 10px;border-radius:8px;font-size:12px"/>
+    </div>
+    <div id="traffic-container"></div>
+  </div>
+
+  <!-- BLOCKED IPs -->
+  <div id="tab-blocked" class="tab">
+    <div class="page-header">
+      <h1>Blocked IPs</h1>
+      <button class="btn-sm" onclick="loadBlocked()">↻ Refresh</button>
+    </div>
+    <div id="blocked-container"></div>
+  </div>
+
+  <!-- AUDIT LOG -->
+  <div id="tab-audit" class="tab">
+    <div class="page-header"><h1>Audit Log</h1></div>
+    <div id="audit-container"></div>
+  </div>
+
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
